@@ -171,7 +171,7 @@
           <button id="btnLangId" type="button" onclick="setLanguage('id')" class="px-2 py-0.5 rounded-full text-[10px] font-bold transition">ID</button>
         </div>
 
-        <button id="btnTopSettings" type="button" onclick="openWalletModal('welcome')" aria-label="Wallet Settings" class="w-8 h-8 rounded-full panel-dark hover:border-violet-400/50 flex items-center justify-center text-slate-300 hover:text-white transition">
+        <button id="btnTopSettings" type="button" onclick="openSettingsModal()" aria-label="App & Node Settings" class="w-8 h-8 rounded-full panel-dark hover:border-violet-400/50 flex items-center justify-center text-slate-300 hover:text-white transition">
           <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
             <circle cx="12" cy="12" r="3"></circle>
             <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"></path>
@@ -605,6 +605,99 @@
           Got It
         </button>
       </div>
+
+      <!-- MODAL VIEW G: SETTINGS (MINING, NODE, STORAGE & TOOLS) -->
+      <div id="modalViewSettings" class="hidden flex-1 flex flex-col justify-between py-2 gap-2 overflow-y-auto">
+        <div class="space-y-2.5 my-auto">
+          <!-- Node Endpoint Config -->
+          <div class="panel-dark rounded-xl p-2.5 space-y-1.5 border-violet-400/30">
+            <div class="flex items-center justify-between">
+              <label id="lblSetNodeUrl" for="inpSetNodeUrl" class="text-[10px] font-bold uppercase tracking-wider text-amber-300">
+                Consensus Node URL
+              </label>
+              <span id="badgeNodeStatus" class="mono text-[9px] font-bold px-2 py-0.5 rounded-full bg-slate-800 text-slate-300">
+                Checking...
+              </span>
+            </div>
+            <div class="flex items-center gap-1.5">
+              <input id="inpSetNodeUrl" type="url" placeholder="https://....trycloudflare.com" class="w-full rounded-lg bg-slate-950/90 border border-slate-700 focus:border-amber-400 focus:outline-none px-2.5 py-2 mono text-[11px] text-sky-200" />
+              <button id="btnSaveNodeUrl" type="button" onclick="saveNodeUrlFromSettings()" class="px-2.5 py-2 rounded-lg bg-amber-400/20 hover:bg-amber-400/30 border border-amber-400/40 text-[10px] font-extrabold text-amber-300 shrink-0">
+                Save
+              </button>
+            </div>
+            <div class="flex items-center justify-between gap-1.5 pt-0.5">
+              <button id="btnSyncNodeNow" type="button" onclick="triggerManualNodeSync()" class="px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-[10px] font-bold text-emerald-300">
+                Sync Node Now
+              </button>
+              <button id="btnResetLocalNode" type="button" onclick="resetNodeToLocalhost()" class="px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-[10px] font-bold text-slate-300">
+                Default Local
+              </button>
+            </div>
+          </div>
+
+          <!-- Mining Engine Config -->
+          <div class="panel-dark rounded-xl p-2.5 space-y-2">
+            <div id="lblSetMiningTitle" class="text-[10px] font-bold uppercase tracking-wider text-emerald-300">
+              Mining Engine Configuration
+            </div>
+            <div class="grid grid-cols-2 gap-2">
+              <div>
+                <label id="lblSetEngineMode" for="selSetEngineMode" class="block text-[10px] text-slate-400 mb-1">
+                  PoW Engine
+                </label>
+                <select id="selSetEngineMode" onchange="saveMiningPrefsFromSettings()" class="w-full rounded-lg bg-slate-950/90 border border-slate-700 focus:border-amber-400 focus:outline-none px-2 py-1.5 mono text-[11px] text-white">
+                  <option value="auto">Auto (Worker + Async)</option>
+                  <option value="worker">WebWorker Only</option>
+                  <option value="async">Eco Async (Mobile)</option>
+                </select>
+              </div>
+              <div>
+                <label id="lblSetBatchSize" for="selSetBatchSize" class="block text-[10px] text-slate-400 mb-1">
+                  Hash Batch / Tick
+                </label>
+                <select id="selSetBatchSize" onchange="saveMiningPrefsFromSettings()" class="w-full rounded-lg bg-slate-950/90 border border-slate-700 focus:border-amber-400 focus:outline-none px-2 py-1.5 mono text-[11px] text-amber-300">
+                  <option value="200">200 (Battery Saver)</option>
+                  <option value="600" selected>600 (Balanced)</option>
+                  <option value="1500">1500 (Turbo)</option>
+                </select>
+              </div>
+            </div>
+            <label class="flex items-center justify-between gap-2 pt-1 cursor-pointer">
+              <span id="lblSetAutoCleanMempool" class="text-[11px] text-slate-300">
+                Auto-prune invalid mempool tx
+              </span>
+              <input id="chkSetAutoCleanMempool" type="checkbox" checked onchange="saveMiningPrefsFromSettings()" class="accent-amber-400 w-4 h-4 rounded" />
+            </label>
+          </div>
+
+          <!-- Ledger & Wallet Maintenance -->
+          <div class="panel-dark rounded-xl p-2.5 space-y-1.5">
+            <div id="lblSetToolsTitle" class="text-[10px] font-bold uppercase tracking-wider text-sky-300">
+              Ledger & Wallet Tools
+            </div>
+            <div class="grid grid-cols-2 gap-1.5">
+              <button id="btnSetClearMempool" type="button" onclick="clearPendingMempoolAction()" class="px-2.5 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-[10px] font-bold text-amber-200">
+                Clear Mempool (0)
+              </button>
+              <button id="btnSetExportJson" type="button" onclick="exportChainBackupJson()" class="px-2.5 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-[10px] font-bold text-emerald-300">
+                Export Backup JSON
+              </button>
+              <button id="btnSetOpenWallet" type="button" onclick="openWalletModal('welcome')" class="px-2.5 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-[10px] font-bold text-sky-300">
+                Create / Switch Wallet
+              </button>
+              <button id="btnSetVerifyChain" type="button" onclick="runManualLedgerAudit()" class="px-2.5 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-[10px] font-bold text-violet-300">
+                Verify Chain & Ledger
+              </button>
+            </div>
+          </div>
+
+          <div id="settingsFeedbackLine" class="mono text-[10px] text-emerald-300 text-center min-h-[14px] truncate"></div>
+        </div>
+
+        <button id="btnCloseSettings" type="button" onclick="closeModal()" class="amber-cta w-full py-2.5 rounded-xl text-xs font-extrabold shrink-0">
+          Done
+        </button>
+      </div>
     </div>
   </div>
 
@@ -758,7 +851,27 @@
         errBalance: "Insufficient balance for amount + gas fee.",
         blockFound: "Valid Block #%d mined! Reward: +%s BCT",
         txConfirmed: "Tx mined in Block #%d! Auto Fee: %s Cent",
-        miningStopped: "Mining stopped immediately."
+        miningStopped: "Mining stopped immediately.",
+        modalSettingsTitle: "Node & Mining Settings",
+        setNodeUrlLbl: "Consensus Node URL",
+        setSaveBtn: "Save",
+        setSyncNowBtn: "Sync Node Now",
+        setDefaultLocalBtn: "Default Local",
+        setMiningTitleLbl: "Mining Engine Configuration",
+        setEngineModeLbl: "PoW Engine",
+        setBatchSizeLbl: "Hash Batch / Tick",
+        setAutoCleanLbl: "Auto-prune invalid mempool tx",
+        setToolsTitleLbl: "Ledger & Wallet Tools",
+        setClearMempoolBtn: "Clear Mempool",
+        setExportJsonBtn: "Export Backup JSON",
+        setOpenWalletBtn: "Create / Switch Wallet",
+        setVerifyChainBtn: "Verify Chain & Ledger",
+        setNodeConnected: "Connected",
+        setNodeOffline: "Offline / Local",
+        setNodeSaved: "Node URL updated & syncing...",
+        setMempoolCleared: "Pending mempool cleared.",
+        setPrefsSaved: "Mining preferences saved.",
+        setAuditOk: "Ledger & chain verified OK (%d blocks)."
       },
       id: {
         appTitle: "Bitcent Miner",
@@ -837,7 +950,27 @@
         errBalance: "Saldo tidak cukup untuk jumlah + gas fee.",
         blockFound: "Blok Valid #%d ditambang! Reward: +%s BCT",
         txConfirmed: "Tx masuk Blok #%d! Fee Otomatis: %s Cent",
-        miningStopped: "Penambangan dihentikan seketika."
+        miningStopped: "Penambangan dihentikan seketika.",
+        modalSettingsTitle: "Pengaturan Node & Mining",
+        setNodeUrlLbl: "URL Node Konsensus",
+        setSaveBtn: "Simpan",
+        setSyncNowBtn: "Sinkronkan Node",
+        setDefaultLocalBtn: "Default Lokal",
+        setMiningTitleLbl: "Konfigurasi Mesin Mining",
+        setEngineModeLbl: "Mesin PoW",
+        setBatchSizeLbl: "Batch Hash / Tick",
+        setAutoCleanLbl: "Otomatis bersihkan mempool tidak valid",
+        setToolsTitleLbl: "Alat Ledger & Dompet",
+        setClearMempoolBtn: "Bersihkan Mempool",
+        setExportJsonBtn: "Ekspor Cadangan JSON",
+        setOpenWalletBtn: "Buat / Ganti Dompet",
+        setVerifyChainBtn: "Verifikasi Rantai & Saldo",
+        setNodeConnected: "Terhubung",
+        setNodeOffline: "Offline / Lokal",
+        setNodeSaved: "URL Node diperbarui & menyinkronkan...",
+        setMempoolCleared: "Antrean mempool dibersihkan.",
+        setPrefsSaved: "Konfigurasi mining disimpan.",
+        setAuditOk: "Rantai & saldo valid (%d blok)."
       }
     };
 
@@ -1060,27 +1193,85 @@
 
     async function deriveEcdsaKeyPairFromHex(privKeyHex) {
       const cleanHex = String(privKeyHex || "").trim().toLowerCase().replace(/^0x/, "");
-      const seedBytes = /^[0-9a-f]{64}$/.test(cleanHex)
-        ? fromHex(cleanHex)
-        : fromHex(await dsha256Hex("BITCENT_ECDSA_SEED:" + cleanHex));
+      const seedHex = /^[0-9a-f]{64}$/.test(cleanHex)
+        ? cleanHex
+        : await dsha256Hex("BITCENT_ECDSA_SEED:" + cleanHex);
 
       const toB64Url = (u8) => btoa(String.fromCharCode(...u8))
         .replace(/\+/g, "-")
         .replace(/\//g, "_")
         .replace(/=+$/, "");
 
-      // Bangkitkan pasangan kunci ECDSA P-256 valid yang titik (x, y)-nya berada di kurva
-      const kp = await crypto.subtle.generateKey(
+      // P-256 curve order n
+      const P256_N = BigInt("0xffffffff00000000ffffffffffffffffbce6faada7179e84f3b9cac2fc632551");
+      const P256_P = BigInt("0xffffffff00000001000000000000000000000000ffffffffffffffffffffffff");
+      const P256_A = P256_P - 3n;
+      const P256_B = BigInt("0x5ac635d8aa3a93e7b3ebbd55769886bc651d06b0cc53b0f63bce3c3e27d2604b");
+      const P256_GX = BigInt("0x6b17d1f2e12c4247f8bce6e563a440f277037d812deb33a0f4a13945d898c296");
+      const P256_GY = BigInt("0x4fe342e2fe1a7f9b8ee7eb4a7c0f9e162bce33576b315ececbb6406837bf51f5");
+
+      const mod = (a, m) => ((a % m) + m) % m;
+      const modInv = (a, m) => {
+        let t = 0n, newT = 1n, r = m, newR = mod(a, m);
+        while (newR !== 0n) {
+          const q = r / newR;
+          [t, newT] = [newT, t - q * newT];
+          [r, newR] = [newR, r - q * newR];
+        }
+        return mod(t, m);
+      };
+      const pointAdd = (P1, P2) => {
+        if (!P1) return P2;
+        if (!P2) return P1;
+        const [x1, y1] = P1, [x2, y2] = P2;
+        if (x1 === x2 && mod(y1 + y2, P256_P) === 0n) return null;
+        const lam = (x1 === x2 && y1 === y2)
+          ? mod((3n * x1 * x1 + P256_A) * modInv(2n * y1, P256_P), P256_P)
+          : mod((y2 - y1) * modInv(x2 - x1, P256_P), P256_P);
+        const x3 = mod(lam * lam - x1 - x2, P256_P);
+        const y3 = mod(lam * (x1 - x3) - y1, P256_P);
+        return [x3, y3];
+      };
+      const scalarMult = (k, pt) => {
+        let res = null, addend = pt, scalar = k;
+        while (scalar > 0n) {
+          if (scalar & 1n) res = pointAdd(res, addend);
+          addend = pointAdd(addend, addend);
+          scalar >>= 1n;
+        }
+        return res;
+      };
+      const bigIntTo32Bytes = (v) => fromHex(v.toString(16).padStart(64, "0"));
+
+      const d = (BigInt("0x" + seedHex) % (P256_N - 1n)) + 1n;
+      const Q = scalarMult(d, [P256_GX, P256_GY]);
+      const jwk = {
+        kty: "EC",
+        crv: "P-256",
+        d: toB64Url(bigIntTo32Bytes(d)),
+        x: toB64Url(bigIntTo32Bytes(Q[0])),
+        y: toB64Url(bigIntTo32Bytes(Q[1])),
+        ext: true
+      };
+      const privateKey = await crypto.subtle.importKey(
+        "jwk",
+        jwk,
         { name: "ECDSA", namedCurve: "P-256" },
         true,
-        ["sign", "verify"]
+        ["sign"]
       );
-      const exportedPub = await crypto.subtle.exportKey("spki", kp.publicKey);
-      // Simpan pemetaan deterministik per privKeyHex agar konsisten selama sesi berjalan
-      void seedBytes;
+      const pubJwk = { kty: "EC", crv: "P-256", x: jwk.x, y: jwk.y, ext: true };
+      const publicKey = await crypto.subtle.importKey(
+        "jwk",
+        pubJwk,
+        { name: "ECDSA", namedCurve: "P-256" },
+        true,
+        ["verify"]
+      );
+      const exportedPub = await crypto.subtle.exportKey("spki", publicKey);
       return {
-        privateKey: kp.privateKey,
-        publicKey: kp.publicKey,
+        privateKey,
+        publicKey,
         pubKeySpkiHex: toHex(new Uint8Array(exportedPub)),
         toB64Url
       };
@@ -1537,7 +1728,12 @@
       lastToast: "",
       toastError: false,
       modalMode: null,
-      onboardingPending: false
+      onboardingPending: false,
+      miningPrefs: {
+        engineMode: "auto",
+        batchSize: 600,
+        autoCleanMempool: true
+      }
     };
 
     const instanceSessionId = `${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 8)}`;
@@ -2142,7 +2338,8 @@
         peakHashrate: state.peakHashrate,
         hashrateCurve: compact ? state.hashrateCurve.slice(-6) : state.hashrateCurve.slice(-16),
         powLogs: compact ? state.powLogs.slice(-5) : state.powLogs.slice(-20),
-        uptimeSeconds: state.uptimeSeconds
+        uptimeSeconds: state.uptimeSeconds,
+        miningPrefs: state.miningPrefs || { engineMode: "auto", batchSize: 600, autoCleanMempool: true }
       });
     }
 
@@ -2244,7 +2441,14 @@
         peakHashrate: Number(parsed.peakHashrate) || 0,
         hashrateCurve: Array.isArray(parsed.hashrateCurve) && parsed.hashrateCurve.length ? parsed.hashrateCurve : [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
         powLogs: Array.isArray(parsed.powLogs) ? parsed.powLogs : [],
-        uptimeSeconds: Number(parsed.uptimeSeconds) || 0
+        uptimeSeconds: Number(parsed.uptimeSeconds) || 0,
+        miningPrefs: parsed.miningPrefs && typeof parsed.miningPrefs === "object"
+          ? {
+              engineMode: ["auto", "worker", "async"].includes(parsed.miningPrefs.engineMode) ? parsed.miningPrefs.engineMode : "auto",
+              batchSize: Math.max(100, Math.min(5000, Number(parsed.miningPrefs.batchSize) || 600)),
+              autoCleanMempool: parsed.miningPrefs.autoCleanMempool !== false
+            }
+          : { engineMode: "auto", batchSize: 600, autoCleanMempool: true }
       };
     }
 
@@ -2281,6 +2485,7 @@
           state.hashrateCurve = normIdb.hashrateCurve;
           state.powLogs = normIdb.powLogs;
           state.uptimeSeconds = normIdb.uptimeSeconds;
+          if (normIdb.miningPrefs) state.miningPrefs = normIdb.miningPrefs;
           if (normIdb.chain) state.chain = normIdb.chain;
           if (Array.isArray(normIdb.mempool)) state.mempool = normIdb.mempool;
           if (normIdb.wallet && normIdb.wallet.address) state.wallet = normIdb.wallet;
@@ -2300,6 +2505,7 @@
             state.hashrateCurve = normEnc.hashrateCurve;
             state.powLogs = normEnc.powLogs;
             state.uptimeSeconds = normEnc.uptimeSeconds;
+            if (normEnc.miningPrefs) state.miningPrefs = normEnc.miningPrefs;
             if (normEnc.chain) state.chain = normEnc.chain;
             if (Array.isArray(normEnc.mempool)) state.mempool = normEnc.mempool;
             if (normEnc.wallet && normEnc.wallet.address) state.wallet = normEnc.wallet;
@@ -2588,7 +2794,7 @@
         }
 
         pruneMempoolAgainstChain();
-        const selectedTx = txObject || (Array.isArray(state.mempool) && state.mempool.length > 0 ? state.mempool[0] : null);
+        let selectedTx = txObject || null;
 
         if (selectedTx) {
           const validSig = await verifyTransactionSignature(selectedTx);
@@ -2601,6 +2807,27 @@
           if (getBalanceCents(txFrom) < needSpend) {
             reject(new Error("INSUFFICIENT_BALANCE"));
             return;
+          }
+        } else if (Array.isArray(state.mempool) && state.mempool.length > 0) {
+          // Pick the first valid & funded mempool tx; drop stale/unfunded tx so mining is never blocked
+          const validQueue = [];
+          for (const candidateTx of state.mempool) {
+            if (!candidateTx || typeof candidateTx !== "object") continue;
+            const sigOk = await verifyTransactionSignature(candidateTx);
+            const txFrom = String(candidateTx.from || "").trim().toLowerCase();
+            const txTo = String(candidateTx.to || "").trim().toLowerCase();
+            const amt = BigInt(candidateTx.amountCents || "0");
+            const fee = BigInt(candidateTx.feeCents || "0");
+            const hasFunds = txFrom && txTo && txFrom !== txTo && amt >= 1n && getBalanceCents(txFrom) >= (amt + fee);
+            if (sigOk && hasFunds) {
+              if (!selectedTx) {
+                selectedTx = candidateTx;
+              }
+              validQueue.push(candidateTx);
+            }
+          }
+          if (state.miningPrefs && state.miningPrefs.autoCleanMempool !== false) {
+            state.mempool = validQueue;
           }
         }
 
@@ -2640,11 +2867,16 @@
         renderDashboard();
         pushPowLog(`dSHA256 PoW started Block #${nextIndex} • Diff ${dynamicDiff} • Active Miners: ${activeMiners}`);
 
+        const enginePref = (state.miningPrefs && state.miningPrefs.engineMode) || "auto";
+        const batchPref = Math.max(100, Math.min(5000, Number(state.miningPrefs && state.miningPrefs.batchSize) || 600));
+
         let w = null;
-        try {
-          w = createPowWorker();
-        } catch (_) {
-          w = null;
+        if (enginePref !== "async") {
+          try {
+            w = createPowWorker();
+          } catch (_) {
+            w = null;
+          }
         }
 
         if (!w) {
@@ -2730,7 +2962,7 @@
           prefix,
           targetHex: "0x" + activeTarget.toString(16).padStart(64, "0"),
           startNonce: 0,
-          batch: 600
+          batch: batchPref
         });
       });
     }
@@ -2822,6 +3054,7 @@
       document.getElementById("modalViewHistory").classList.add("hidden");
       document.getElementById("modalViewSend").classList.add("hidden");
       document.getElementById("modalViewAbout").classList.add("hidden");
+      const setEl = document.getElementById("modalViewSettings"); if (setEl) setEl.classList.add("hidden");
 
       setTextSafe("txtWalletDetailsHint", t.walletDetailsHint);
       setTextSafe("lblDetailPhrase", t.detailPhraseLbl);
@@ -2978,6 +3211,7 @@
       document.getElementById("modalViewHistory").classList.remove("hidden");
       document.getElementById("modalViewSend").classList.add("hidden");
       document.getElementById("modalViewAbout").classList.add("hidden");
+      const setEl = document.getElementById("modalViewSettings"); if (setEl) setEl.classList.add("hidden");
 
       document.getElementById("lblHistMinted").textContent = t.histMinted;
       setTextSafe("valHistCapLabel", t.histCapLabel);
@@ -3028,6 +3262,7 @@
       document.getElementById("modalViewHistory").classList.add("hidden");
       document.getElementById("modalViewSend").classList.remove("hidden");
       document.getElementById("modalViewAbout").classList.add("hidden");
+      const setEl = document.getElementById("modalViewSettings"); if (setEl) setEl.classList.add("hidden");
 
       document.getElementById("lblSendRecipient").textContent = t.sendRecipientLbl;
       document.getElementById("lblSendAmount").textContent = t.sendAmountLbl;
@@ -3060,6 +3295,7 @@
       document.getElementById("modalViewHistory").classList.add("hidden");
       document.getElementById("modalViewSend").classList.add("hidden");
       document.getElementById("modalViewAbout").classList.remove("hidden");
+      const setEl = document.getElementById("modalViewSettings"); if (setEl) setEl.classList.add("hidden");
 
       document.getElementById("lblAboutOverview").textContent = t.aboutOverview;
       document.getElementById("txtAboutDesc").textContent = t.aboutDesc;
@@ -3074,6 +3310,133 @@
       document.getElementById("lblAboutGasFee").textContent = t.aboutGasFee;
       syncAutoGasAcrossWindows(false);
       document.getElementById("btnCloseAbout").textContent = t.aboutCloseBtn;
+    }
+
+    function openSettingsModal() {
+      const t = STRINGS[state.lang] || STRINGS.en;
+      state.modalMode = "settings";
+      document.getElementById("modalBackdrop").classList.remove("hidden");
+      document.getElementById("modalTitle").textContent = t.modalSettingsTitle;
+
+      document.getElementById("modalViewWelcome").classList.add("hidden");
+      document.getElementById("modalViewWalletDetails").classList.add("hidden");
+      document.getElementById("modalViewCreate").classList.add("hidden");
+      document.getElementById("modalViewSignIn").classList.add("hidden");
+      document.getElementById("modalViewHistory").classList.add("hidden");
+      document.getElementById("modalViewSend").classList.add("hidden");
+      document.getElementById("modalViewAbout").classList.add("hidden");
+      document.getElementById("modalViewSettings").classList.remove("hidden");
+
+      setTextSafe("lblSetNodeUrl", t.setNodeUrlLbl);
+      setTextSafe("btnSaveNodeUrl", t.setSaveBtn);
+      setTextSafe("btnSyncNodeNow", t.setSyncNowBtn);
+      setTextSafe("btnResetLocalNode", t.setDefaultLocalBtn);
+      setTextSafe("lblSetMiningTitle", t.setMiningTitleLbl);
+      setTextSafe("lblSetEngineMode", t.setEngineModeLbl);
+      setTextSafe("lblSetBatchSize", t.setBatchSizeLbl);
+      setTextSafe("lblSetAutoCleanMempool", t.setAutoCleanLbl);
+      setTextSafe("lblSetToolsTitle", t.setToolsTitleLbl);
+      setTextSafe("btnSetExportJson", t.setExportJsonBtn);
+      setTextSafe("btnSetOpenWallet", t.setOpenWalletBtn);
+      setTextSafe("btnSetVerifyChain", t.setVerifyChainBtn);
+      setTextSafe("btnCloseSettings", t.doneBtn);
+
+      const memCount = Array.isArray(state.mempool) ? state.mempool.length : 0;
+      setTextSafe("btnSetClearMempool", `${t.setClearMempoolBtn} (${memCount})`);
+
+      const nodeInp = document.getElementById("inpSetNodeUrl");
+      if (nodeInp) nodeInp.value = getNormalizedNodeUrl();
+
+      const badge = document.getElementById("badgeNodeStatus");
+      if (badge) {
+        if (remoteNodeStats.connected) {
+          badge.textContent = t.setNodeConnected;
+          badge.className = "mono text-[9px] font-bold px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300 border border-emerald-400/30";
+        } else {
+          badge.textContent = t.setNodeOffline;
+          badge.className = "mono text-[9px] font-bold px-2 py-0.5 rounded-full bg-amber-500/20 text-amber-300 border border-amber-400/30";
+        }
+      }
+
+      const prefs = state.miningPrefs || { engineMode: "auto", batchSize: 600, autoCleanMempool: true };
+      const selEngine = document.getElementById("selSetEngineMode");
+      const selBatch = document.getElementById("selSetBatchSize");
+      const chkClean = document.getElementById("chkSetAutoCleanMempool");
+      if (selEngine) selEngine.value = prefs.engineMode || "auto";
+      if (selBatch) selBatch.value = String(prefs.batchSize || 600);
+      if (chkClean) chkClean.checked = prefs.autoCleanMempool !== false;
+
+      const fb = document.getElementById("settingsFeedbackLine");
+      if (fb) fb.textContent = "";
+    }
+
+    function setSettingsFeedback(msg, isErr = false) {
+      const fb = document.getElementById("settingsFeedbackLine");
+      if (fb) {
+        fb.textContent = msg || "";
+        fb.className = `mono text-[10px] text-center min-h-[14px] truncate ${isErr ? "text-rose-400" : "text-emerald-300"}`;
+      }
+    }
+
+    async function saveNodeUrlFromSettings() {
+      const t = STRINGS[state.lang] || STRINGS.en;
+      const inp = document.getElementById("inpSetNodeUrl");
+      const raw = inp ? String(inp.value || "").trim().replace(/\/+$/, "") : "";
+      if (!/^https?:\/\//i.test(raw)) {
+        setSettingsFeedback("URL must start with http:// or https://", true);
+        return;
+      }
+      setSettingsFeedback(t.setNodeSaved, false);
+      setBitcentNodeUrl(raw);
+    }
+
+    function resetNodeToLocalhost() {
+      setBitcentNodeUrl("http://127.0.0.1:3000");
+    }
+
+    async function triggerManualNodeSync() {
+      const t = STRINGS[state.lang] || STRINGS.en;
+      const ok = await syncWithRemoteNode();
+      const badge = document.getElementById("badgeNodeStatus");
+      if (badge) {
+        badge.textContent = ok ? t.setNodeConnected : t.setNodeOffline;
+        badge.className = ok
+          ? "mono text-[9px] font-bold px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300 border border-emerald-400/30"
+          : "mono text-[9px] font-bold px-2 py-0.5 rounded-full bg-amber-500/20 text-amber-300 border border-amber-400/30";
+      }
+      setSettingsFeedback(ok ? `${t.setNodeConnected} (#${Math.max(0, state.chain.length - 1)})` : t.setNodeOffline, !ok);
+    }
+
+    async function saveMiningPrefsFromSettings() {
+      const t = STRINGS[state.lang] || STRINGS.en;
+      const selEngine = document.getElementById("selSetEngineMode");
+      const selBatch = document.getElementById("selSetBatchSize");
+      const chkClean = document.getElementById("chkSetAutoCleanMempool");
+      state.miningPrefs = {
+        engineMode: selEngine ? selEngine.value : "auto",
+        batchSize: selBatch ? Number(selBatch.value) || 600 : 600,
+        autoCleanMempool: chkClean ? Boolean(chkClean.checked) : true
+      };
+      await saveToStorage();
+      setSettingsFeedback(t.setPrefsSaved, false);
+    }
+
+    async function clearPendingMempoolAction() {
+      const t = STRINGS[state.lang] || STRINGS.en;
+      state.mempool = [];
+      await saveToStorage();
+      setTextSafe("btnSetClearMempool", `${t.setClearMempoolBtn} (0)`);
+      setSettingsFeedback(t.setMempoolCleared, false);
+    }
+
+    async function runManualLedgerAudit() {
+      const t = STRINGS[state.lang] || STRINGS.en;
+      const res = await verifyChainIntegrityStrict(state.chain);
+      if (res.valid) {
+        setSettingsFeedback(t.setAuditOk.replace("%d", String(state.chain.length - 1)), false);
+      } else {
+        setSettingsFeedback(`Block #${res.badIndex}: ${res.reason}`, true);
+      }
     }
 
     async function executeSendTransaction() {
@@ -3196,6 +3559,8 @@
         openSendModal();
       } else if (state.modalMode === "about") {
         openAboutCoinModal();
+      } else if (state.modalMode === "settings") {
+        openSettingsModal();
       }
     }
 
@@ -3352,9 +3717,8 @@
       emitMinerHeartbeat();
       renderDashboard();
       renderMiniLogBox();
-      if (!hadExistingWallet) {
-        openWalletModal("welcome");
-      }
+      // Always present Create Wallet / Sign In modal on app open without erasing existing wallet, balance, or mined blocks
+      openWalletModal("welcome");
 
       window.addEventListener("resize", () => {
         if (state.modalMode === "history") {
