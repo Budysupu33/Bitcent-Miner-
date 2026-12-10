@@ -819,7 +819,7 @@
         savePhraseHint: "Write down or copy these 12 words safely before verifying.",
         verifyCreateBtn: "Verify & Enter Dashboard",
         paste12Lbl: "Paste 12-word passphrase or private key",
-        paste12Ph: "12 words OR hex (64/128 chars) / WIF / PEM / key",
+        paste12Ph: "12 words OR hex (64/128 char) / WIF / PEM / key",
         exportJsonBtn: "Export JSON",
         importJsonBtn: "Import JSON",
         verifySignInBtn: "Verify & Sign In",
@@ -1849,8 +1849,10 @@
         pruneMempoolAgainstChain();
         if (changed) {
           await saveToStorage();
-          renderDashboard();
-          renderMiniLogBox();
+          if (!state.isBusyMining && !state.isAutoMining) {
+            renderDashboard();
+            renderMiniLogBox();
+          }
         }
         return true;
       } catch (_) {
@@ -2187,23 +2189,22 @@
             stopped = false;
             const target = BigInt(m.targetHex);
             let nonce = m.startNonce || 0;
-            const batch = m.batch || 1200;
+            const batch = m.batch || 600;
+            let totalHashes = 0;
             const t0 = performance.now();
-            let count = 0;
             while (!stopped) {
               for (let i = 0; i < batch; i++) {
                 const hHex = dsha256(m.prefix + '|' + nonce);
-                count += 1;
+                totalHashes += 1;
                 if (BigInt('0x' + hHex) <= target) {
-                  const dt = Math.max(0.001, (performance.now() - t0) / 1000);
-                  self.postMessage({ type: 'found', nonce, hash: hHex, hashrate: count / dt, dt });
+                  const dt = Math.max(0.05, (performance.now() - t0) / 1000);
+                  self.postMessage({ type: 'found', nonce, hash: hHex, hashrate: totalHashes / dt, dt });
                   return;
                 }
                 nonce += 1;
               }
-              const dt = Math.max(0.001, (performance.now() - t0) / 1000);
-              self.postMessage({ type: 'tick', nonce, hashrate: count / dt, dt });
-              count = 0;
+              const dt = Math.max(0.05, (performance.now() - t0) / 1000);
+              self.postMessage({ type: 'tick', nonce, hashrate: totalHashes / dt, dt });
             }
           }
         };
@@ -2219,16 +2220,21 @@
       fallbackLoopActive = true;
       let nonce = 0;
       const t0 = performance.now();
-      let batchCount = 0;
+      let totalCount = 0;
 
       try {
         while (!state.abortFlag && fallbackLoopActive) {
-          for (let i = 0; i < 180; i++) {
+          for (let i = 0; i < 120; i++) {
+            if (state.abortFlag || !fallbackLoopActive) {
+              fallbackLoopActive = false;
+              reject(new Error("MINING_STOPPED"));
+              return;
+            }
             const hHex = await dsha256Hex(`${prefix}|${nonce}`);
-            batchCount += 1;
+            totalCount += 1;
             if (BigInt("0x" + hHex) <= targetBigInt) {
-              const dt = Math.max(0.001, (performance.now() - t0) / 1000);
-              const finalRate = batchCount / dt;
+              const dt = Math.max(0.05, (performance.now() - t0) / 1000);
+              const finalRate = totalCount / dt;
               const candidate = {
                 index: nextIndex,
                 prevHash: prevHash,
@@ -2248,8 +2254,8 @@
               state.chain.push(candidate);
               pruneMempoolAgainstChain();
               broadcastSyncMessage("block_mined", { block: candidate });
-              await pushBlockToRemoteNode(candidate);
-              await saveToStorage();
+              pushBlockToRemoteNode(candidate).catch(() => {});
+              saveToStorage().catch(() => {});
               pushPowLog(`Block #${nextIndex} verified dSHA256! diff=${difficultyVal} • activeMiners=${minersCount} • nonce=${nonce} • ${Math.round(state.hashrate).toLocaleString()} H/s`);
               renderDashboard();
               resolve(candidate);
@@ -2258,14 +2264,14 @@
             nonce += 1;
           }
 
-          const dt = Math.max(0.001, (performance.now() - t0) / 1000);
-          recordHashrateSample(batchCount / dt);
+          const dt = Math.max(0.05, (performance.now() - t0) / 1000);
+          recordHashrateSample(totalCount / dt);
           pushPowLog(`Scanning Block #${nextIndex} (Diff ${difficultyVal} • Active Miners: ${minersCount}) • nonce=${nonce.toLocaleString()} • ${Math.round(state.hashrate).toLocaleString()} H/s`);
           renderDashboard();
           if (state.modalMode === "history") {
             renderHistoryLogAndCurve();
           }
-          await new Promise((r) => setTimeout(r, 0));
+          await new Promise((r) => setTimeout(r, 10));
         }
         fallbackLoopActive = false;
         reject(new Error("MINING_STOPPED"));
@@ -2871,7 +2877,10 @@
         }
 
         if (activeWorker) {
-          try { activeWorker.terminate(); } catch (_) {}
+          try {
+            activeWorker.postMessage({ type: "stop" });
+            activeWorker.terminate();
+          } catch (_) {}
           activeWorker = null;
         }
         fallbackLoopActive = false;
@@ -2924,28 +2933,29 @@
         }
 
         activeWorker = w;
-        let workerResponded = false;
-        const watchdogTimer = setTimeout(() => {
-          if (!workerResponded && !state.abortFlag && activeWorker === w) {
-            try { w.terminate(); } catch (_) {}
-            activeWorker = null;
-            pushPowLog(`Switching Block #${nextIndex} (Diff ${dynamicDiff}) to browser async PoW engine...`);
-            runFallbackPoWSearch(prefix, nextIndex, prev.hash, ts, dynamicDiff, activeMiners, activeTarget, rewardCents, feesCents, selectedTx, resolve, reject);
-          }
-        }, 700);
+        let settled = false;
 
         w.onerror = () => {
-          clearTimeout(watchdogTimer);
-          if (state.abortFlag) return;
+          if (settled) return;
           try { w.terminate(); } catch (_) {}
           if (activeWorker === w) activeWorker = null;
+          if (state.abortFlag) {
+            settled = true;
+            reject(new Error("MINING_STOPPED"));
+            return;
+          }
+          pushPowLog(`Switching Block #${nextIndex} (Diff ${dynamicDiff}) to browser async PoW engine...`);
           runFallbackPoWSearch(prefix, nextIndex, prev.hash, ts, dynamicDiff, activeMiners, activeTarget, rewardCents, feesCents, selectedTx, resolve, reject);
         };
 
         w.onmessage = async (ev) => {
-          workerResponded = true;
-          clearTimeout(watchdogTimer);
-          if (state.abortFlag || activeWorker !== w) return;
+          if (settled) return;
+          if (state.abortFlag || activeWorker !== w) {
+            settled = true;
+            try { w.terminate(); } catch (_) {}
+            reject(new Error("MINING_STOPPED"));
+            return;
+          }
           const m = ev.data || {};
           if (m.type === "tick") {
             recordHashrateSample(m.hashrate);
@@ -2955,6 +2965,7 @@
               renderHistoryLogAndCurve();
             }
           } else if (m.type === "found") {
+            settled = true;
             try { w.terminate(); } catch (_) {}
             if (activeWorker === w) activeWorker = null;
             if (state.abortFlag) {
@@ -2988,35 +2999,51 @@
             state.chain.push(candidate);
             pruneMempoolAgainstChain();
             broadcastSyncMessage("block_mined", { block: candidate });
-            await pushBlockToRemoteNode(candidate);
-            await saveToStorage();
+            pushBlockToRemoteNode(candidate).catch(() => {});
+            saveToStorage().catch(() => {});
             pushPowLog(`Block #${nextIndex} verified dSHA256! diff=${dynamicDiff} • activeMiners=${activeMiners} • nonce=${candidate.nonce} • ${Math.round(state.hashrate).toLocaleString()} H/s`);
             renderDashboard();
             resolve(candidate);
           }
         };
 
-        w.postMessage({
-          type: "mine",
-          prefix,
-          targetHex: "0x" + activeTarget.toString(16).padStart(64, "0"),
-          startNonce: 0,
-          batch: batchPref
-        });
+        try {
+          w.postMessage({
+            type: "mine",
+            prefix,
+            targetHex: "0x" + activeTarget.toString(16).padStart(64, "0"),
+            startNonce: 0,
+            batch: batchPref
+          });
+        } catch (_) {
+          settled = true;
+          try { w.terminate(); } catch (__) {}
+          if (activeWorker === w) activeWorker = null;
+          runFallbackPoWSearch(prefix, nextIndex, prev.hash, ts, dynamicDiff, activeMiners, activeTarget, rewardCents, feesCents, selectedTx, resolve, reject);
+        }
       });
     }
 
     async function runAutoMineLoop() {
-      if (!state.isAutoMining || state.abortFlag) return;
+      if (autoMineTimer) {
+        clearTimeout(autoMineTimer);
+        autoMineTimer = null;
+      }
+      if (!state.isAutoMining || state.abortFlag) {
+        state.isBusyMining = false;
+        renderDashboard();
+        return;
+      }
+
       try {
         const mined = await mineConsensusBlockWithWorker(null, true);
         const t = STRINGS[state.lang];
         const rewStr = formatCents(BigInt(mined.rewardCents));
         setToast(t.blockFound.replace("%d", String(mined.index)).replace("%s", rewStr), false);
       } catch (err) {
-        if (err.message !== "MINING_STOPPED" && err.message !== "WALLET_REQUIRED") {
-          setToast(err.message, true);
-          stopContinuousMining(false);
+        if (err && err.message !== "MINING_STOPPED" && err.message !== "WALLET_REQUIRED") {
+          setToast(err.message || "PoW error, retrying...", false);
+          pushPowLog(`Recovering miner loop (${err.message || "retry"})...`);
         }
       } finally {
         state.isBusyMining = false;
@@ -3026,7 +3053,9 @@
       }
 
       if (state.isAutoMining && !state.abortFlag) {
-        autoMineTimer = setTimeout(runAutoMineLoop, 220);
+        autoMineTimer = setTimeout(() => {
+          runAutoMineLoop();
+        }, 180);
       }
     }
 
@@ -3036,6 +3065,7 @@
         return;
       }
       if (!(await ensureWalletOrPrompt())) return;
+      state.abortFlag = false;
       state.isAutoMining = true;
       syncActiveWalletTelemetry(true);
       emitMinerHeartbeat();
@@ -3060,13 +3090,14 @@
       }
       if (!(await ensureWalletOrPrompt())) return;
 
+      state.abortFlag = false;
       try {
         const mined = await mineConsensusBlockWithWorker(null, false);
         const t = STRINGS[state.lang];
         const rewStr = formatCents(BigInt(mined.rewardCents));
         setToast(t.blockFound.replace("%d", String(mined.index)).replace("%s", rewStr), false);
       } catch (err) {
-        if (err.message !== "MINING_STOPPED" && err.message !== "WALLET_REQUIRED") {
+        if (err && err.message !== "MINING_STOPPED" && err.message !== "WALLET_REQUIRED") {
           setToast(err.message, true);
         }
       } finally {
@@ -3552,6 +3583,7 @@
         await saveToStorage();
         closeModal();
 
+        state.abortFlag = false;
         const minedBlock = await mineConsensusBlockWithWorker(txPayload, false);
         const blockRef = minedBlock && typeof minedBlock === "object"
           ? minedBlock
@@ -3768,6 +3800,7 @@
 
       if (state.isAutoMining && state.miningPrefs && state.miningPrefs.autoResumeMining !== false) {
         closeModal();
+        state.abortFlag = false;
         pushPowLog("Auto-resuming consensus mining with saved node & ledger...");
         runAutoMineLoop();
       }
@@ -3790,7 +3823,7 @@
 
       nodeSyncTicker = setInterval(() => {
         syncWithRemoteNode();
-      }, 5000);
+      }, 8000);
     })();
   </script>
 </body>
