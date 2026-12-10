@@ -702,7 +702,7 @@
   </div>
 
   <script>
-    const NODE_API_URL = (() => {
+    const INITIAL_NODE_API_URL = (() => {
       try {
         const params = new URLSearchParams(window.location.search || "");
         const qNode = params.get("node");
@@ -868,7 +868,7 @@
         setVerifyChainBtn: "Verify Chain & Ledger",
         setNodeConnected: "Connected",
         setNodeOffline: "Offline / Local",
-        setNodeSaved: "Node URL updated & syncing...",
+        setNodeSaved: "Node URL saved & syncing...",
         setMempoolCleared: "Pending mempool cleared.",
         setPrefsSaved: "Mining preferences saved.",
         setAuditOk: "Ledger & chain verified OK (%d blocks)."
@@ -967,7 +967,7 @@
         setVerifyChainBtn: "Verifikasi Rantai & Saldo",
         setNodeConnected: "Terhubung",
         setNodeOffline: "Offline / Lokal",
-        setNodeSaved: "URL Node diperbarui & menyinkronkan...",
+        setNodeSaved: "URL Node tersimpan & menyinkronkan...",
         setMempoolCleared: "Antrean mempool dibersihkan.",
         setPrefsSaved: "Konfigurasi mining disimpan.",
         setAuditOk: "Rantai & saldo valid (%d blok)."
@@ -1202,7 +1202,6 @@
         .replace(/\//g, "_")
         .replace(/=+$/, "");
 
-      // P-256 curve order n
       const P256_N = BigInt("0xffffffff00000000ffffffffffffffffbce6faada7179e84f3b9cac2fc632551");
       const P256_P = BigInt("0xffffffff00000001000000000000000000000000ffffffffffffffffffffffff");
       const P256_A = P256_P - 3n;
@@ -1712,6 +1711,7 @@
 
     let state = {
       lang: "en",
+      nodeUrl: INITIAL_NODE_API_URL,
       wallet: null,
       walletsVault: {},
       pendingPhrase: "",
@@ -1748,20 +1748,37 @@
       syncChannel = null;
     }
 
-    function getNormalizedNodeUrl() {
-      return String(NODE_API_URL || "").trim().replace(/\/+$/, "");
+    function getActiveNodeUrl() {
+      try {
+        if (state && typeof state.nodeUrl === "string" && /^https?:\/\//i.test(state.nodeUrl.trim())) {
+          return state.nodeUrl.trim().replace(/\/+$/, "");
+        }
+        const saved = localStorage.getItem("bitcent_node_url");
+        if (saved && /^https?:\/\//i.test(saved.trim())) {
+          return saved.trim().replace(/\/+$/, "");
+        }
+      } catch (_) {}
+      return String(INITIAL_NODE_API_URL || "").trim().replace(/\/+$/, "");
     }
 
-    function setBitcentNodeUrl(newUrl) {
+    function getNormalizedNodeUrl() {
+      return getActiveNodeUrl();
+    }
+
+    async function setBitcentNodeUrl(newUrl, shouldReload = false) {
       const clean = String(newUrl || "").trim().replace(/\/+$/, "");
       if (!/^https?:\/\//i.test(clean)) return false;
+      state.nodeUrl = clean;
       try {
         localStorage.setItem("bitcent_node_url", clean);
-        window.location.reload();
-        return true;
-      } catch (_) {
-        return false;
+      } catch (_) {}
+      await saveToStorage();
+      if (shouldReload) {
+        try {
+          window.location.reload();
+        } catch (_) {}
       }
+      return true;
     }
 
     async function fetchNodeChainData(baseUrl) {
@@ -2330,6 +2347,7 @@
       return JSON.stringify({
         version: 4,
         lang: state.lang,
+        nodeUrl: getActiveNodeUrl(),
         wallet: state.wallet,
         walletsVault: slimVault,
         chain: state.chain,
@@ -2431,8 +2449,13 @@
 
       if ((!chainArr || chainArr.length === 0) && !walletObj) return null;
 
+      const parsedNodeUrl = (typeof parsed.nodeUrl === "string" && /^https?:\/\//i.test(parsed.nodeUrl.trim()))
+        ? parsed.nodeUrl.trim().replace(/\/+$/, "")
+        : null;
+
       return {
         lang: parsed.lang === "id" ? "id" : "en",
+        nodeUrl: parsedNodeUrl,
         wallet: walletObj,
         walletsVault: parsed.walletsVault && typeof parsed.walletsVault === "object" ? parsed.walletsVault : {},
         chain: chainArr && chainArr.length > 0 ? chainArr : null,
@@ -2479,6 +2502,7 @@
         const normIdb = await parseStoredBlobToNormalized(idbRaw);
         if (normIdb) {
           state.lang = normIdb.lang;
+          if (normIdb.nodeUrl) state.nodeUrl = normIdb.nodeUrl;
           state.walletsVault = Object.assign({}, normIdb.walletsVault);
           state.hashrate = normIdb.hashrate;
           state.peakHashrate = normIdb.peakHashrate;
@@ -2499,6 +2523,7 @@
         if (normEnc) {
           if (!loadedAny) {
             state.lang = normEnc.lang;
+            if (normEnc.nodeUrl) state.nodeUrl = normEnc.nodeUrl;
             state.walletsVault = Object.assign({}, normEnc.walletsVault);
             state.hashrate = normEnc.hashrate;
             state.peakHashrate = normEnc.peakHashrate;
@@ -2536,6 +2561,7 @@
           if (norm) {
             if (!loadedAny) {
               state.lang = norm.lang;
+              if (norm.nodeUrl) state.nodeUrl = norm.nodeUrl;
               state.walletsVault = Object.assign({}, norm.walletsVault);
               state.hashrate = norm.hashrate;
               state.peakHashrate = norm.peakHashrate;
@@ -2559,6 +2585,13 @@
           }
         } catch (err) {}
       }
+
+      try {
+        const directSavedNode = localStorage.getItem("bitcent_node_url");
+        if (directSavedNode && /^https?:\/\//i.test(directSavedNode.trim())) {
+          state.nodeUrl = directSavedNode.trim().replace(/\/+$/, "");
+        }
+      } catch (_) {}
 
       if (state.wallet && state.wallet.address) {
         const entry = ensureWalletVaultEntry(state.wallet);
@@ -2594,6 +2627,7 @@
           protocol: "Bitcent-210k",
           exportedAt: new Date().toISOString(),
           lang: state.lang,
+          nodeUrl: getActiveNodeUrl(),
           wallet: state.wallet ? {
             address: state.wallet.address,
             pubKeyHex: state.wallet.pubKeyHex || "",
@@ -2635,6 +2669,7 @@
             throw new Error(`Invalid chain at block #${validChain.badIndex} (${validChain.reason})`);
           }
           state.lang = norm.lang;
+          if (norm.nodeUrl) state.nodeUrl = norm.nodeUrl;
           state.chain = norm.chain;
           state.walletsVault = Object.assign({}, norm.walletsVault);
           if (norm.wallet && norm.wallet.address) {
@@ -2809,7 +2844,6 @@
             return;
           }
         } else if (Array.isArray(state.mempool) && state.mempool.length > 0) {
-          // Pick the first valid & funded mempool tx; drop stale/unfunded tx so mining is never blocked
           const validQueue = [];
           for (const candidateTx of state.mempool) {
             if (!candidateTx || typeof candidateTx !== "object") continue;
@@ -3381,17 +3415,23 @@
     async function saveNodeUrlFromSettings() {
       const t = STRINGS[state.lang] || STRINGS.en;
       const inp = document.getElementById("inpSetNodeUrl");
-      const raw = inp ? String(inp.value || "").trim().replace(/\/+$/, "") : "";
+      const raw = inp ? String(inp.value || "").replace(/\s+/g, "").replace(/\/+$/, "") : "";
       if (!/^https?:\/\//i.test(raw)) {
         setSettingsFeedback("URL must start with http:// or https://", true);
         return;
       }
+      if (inp) inp.value = raw;
+      await setBitcentNodeUrl(raw, false);
       setSettingsFeedback(t.setNodeSaved, false);
-      setBitcentNodeUrl(raw);
+      await triggerManualNodeSync();
     }
 
-    function resetNodeToLocalhost() {
-      setBitcentNodeUrl("http://127.0.0.1:3000");
+    async function resetNodeToLocalhost() {
+      const localUrl = "http://127.0.0.1:3000";
+      const inp = document.getElementById("inpSetNodeUrl");
+      if (inp) inp.value = localUrl;
+      await setBitcentNodeUrl(localUrl, false);
+      await triggerManualNodeSync();
     }
 
     async function triggerManualNodeSync() {
@@ -3695,7 +3735,7 @@
     }
 
     window.addEventListener("storage", async (ev) => {
-      if (!ev || (ev.key !== STORAGE_KEY && ev.key !== ENC_STORAGE_KEY)) return;
+      if (!ev || (ev.key !== STORAGE_KEY && ev.key !== ENC_STORAGE_KEY && ev.key !== "bitcent_node_url")) return;
       if (state.isAutoMining || state.isBusyMining) return;
       await loadFromStorage();
       renderDashboard();
@@ -3717,7 +3757,6 @@
       emitMinerHeartbeat();
       renderDashboard();
       renderMiniLogBox();
-      // Always present Create Wallet / Sign In modal on app open without erasing existing wallet, balance, or mined blocks
       openWalletModal("welcome");
 
       window.addEventListener("resize", () => {
